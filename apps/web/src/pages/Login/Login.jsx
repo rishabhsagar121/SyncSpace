@@ -1,31 +1,39 @@
 import { motion } from 'framer-motion';
-import Card from '@/components/ui/Card';
+import { Link } from 'react-router-dom';
 import SyncPulse from '@/components/brand/SyncPulse';
+import CinematicBackground from '@/features/auth/components/CinematicBackground';
 import LoginForm from '@/features/auth/components/LoginForm';
 
 export default function Login() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-stage px-6">
-      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute -top-40 left-1/4 h-96 w-96 rounded-full bg-ember/10 blur-[120px]" />
-        <div className="absolute top-40 right-1/4 h-96 w-96 rounded-full bg-pulse-violet/10 blur-[120px]" />
-      </div>
+    <main className="relative flex min-h-screen items-center justify-center px-4 py-10">
+      <CinematicBackground />
 
       <motion.div
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="w-full max-w-sm"
+        transition={{ duration: 0.4 }}
+        className="w-full max-w-md"
       >
-        <div className="mb-8 flex flex-col items-center gap-2">
-          <SyncPulse size={36} live />
-          <h1 className="font-display text-2xl font-bold">Welcome back</h1>
-          <p className="text-sm text-paper-muted">Log in to jump into your rooms.</p>
+        <div className="mb-6 flex flex-col items-center gap-2 text-center">
+          <Link to="/" className="flex items-center gap-2.5">
+            <SyncPulse size={34} />
+            <span className="font-display text-4xl font-extrabold tracking-tight text-paper">
+              Sync<span className="text-ember">Space</span>
+            </span>
+          </Link>
+          <p className="text-[11px] font-semibold tracking-[0.3em] text-paper/80">
+            WATCH · LISTEN · CHAT · TOGETHER
+          </p>
         </div>
 
-        <Card>
-          <LoginForm />
-        </Card>
+        <div className="rounded-2xl border border-border bg-[#111111]/90 p-7 shadow-card backdrop-blur-sm sm:p-9">
+          <h1 className="text-center font-display text-3xl font-bold text-paper">Welcome Back</h1>
+          <p className="mt-1 text-center text-sm text-paper-muted">Sign in to your SyncSpace account</p>
+          <div className="mt-6">
+            <LoginForm />
+          </div>
+        </div>
       </motion.div>
     </main>
   );

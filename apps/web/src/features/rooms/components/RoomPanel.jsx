@@ -7,7 +7,7 @@ import CallToolbar, { CallMiniControls } from '@/features/webrtc/components/Call
 import { useProfileCard } from '@/features/profile/ProfileCardProvider';
 
 const GRADIENTS = {
-  MUSIC: 'from-emerald-500 via-green-500 to-teal-500',
+  MUSIC: 'from-fuchsia-500 via-purple-500 to-indigo-500',
   DEFAULT: 'from-fuchsia-500 via-purple-500 to-indigo-500',
 };
 

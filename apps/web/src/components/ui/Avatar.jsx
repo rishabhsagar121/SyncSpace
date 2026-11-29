@@ -30,7 +30,7 @@ export default function Avatar({ user, name, src, size = 36, live = false }) {
       ) : (
         <span
           style={style}
-          className="inline-flex items-center justify-center rounded-full font-semibold bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-100"
+          className="inline-flex items-center justify-center rounded-full bg-stage-overlay font-semibold text-paper ring-1 ring-border"
         >
           {initials}
         </span>

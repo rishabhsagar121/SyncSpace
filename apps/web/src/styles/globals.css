@@ -5,9 +5,11 @@
 @layer base {
   html {
     @apply scroll-smooth;
+    color-scheme: dark; /* dark native controls: scrollbars, selects, date pickers */
   }
   body {
-    @apply bg-stage text-paper transition-colors duration-300;
+    @apply bg-stage text-paper antialiased;
+    font-family: theme('fontFamily.body');
   }
   ::selection {
     @apply bg-ember/40 text-white;
@@ -17,17 +19,28 @@
     outline-offset: 2px;
     border-radius: 4px;
   }
-  /* horizontal rails: show the scrollbar track but keep it out of the way */
-  .rail-scroll {
+
+  /* slim dark scrollbars everywhere */
+  * {
     scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+    scrollbar-color: #3a3a3a transparent;
   }
-  .rail-scroll::-webkit-scrollbar {
-    height: 6px;
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
   }
-  .rail-scroll::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.16);
+  *::-webkit-scrollbar-thumb {
+    background: #3a3a3a;
     border-radius: 999px;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: #4a4a4a;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-corner {
+    background: transparent;
   }
 }
 
@@ -36,11 +49,12 @@
     @apply bg-stage-raised border border-border;
   }
 
+  /* red text (the name is kept so existing screens still work) */
   .ember-text {
-    @apply bg-clip-text text-transparent bg-ember-gradient;
+    @apply text-ember;
   }
 
-  /* the signature: a rotating conic ring around anything "live" */
+  /* a thin red ring around anything that is "live" */
   .pulse-ring {
     position: relative;
   }
@@ -49,7 +63,7 @@
     position: absolute;
     inset: -3px;
     border-radius: 9999px;
-    background: conic-gradient(from 180deg, #7c3aed, #ec4899, #f97316, #7c3aed);
+    background: conic-gradient(from 180deg, #e50914, #b20710, #e50914);
     animation: spinSlow 6s linear infinite;
     z-index: 0;
   }

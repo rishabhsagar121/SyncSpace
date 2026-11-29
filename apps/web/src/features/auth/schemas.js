@@ -11,6 +11,7 @@ export const loginSchema = z.object({
 
 export const registerSchema = z
   .object({
+    fullName: z.string().trim().max(50, 'Name must be at most 50 characters').optional(),
     username: z
       .string()
       .min(3, 'Username must be at least 3 characters')
