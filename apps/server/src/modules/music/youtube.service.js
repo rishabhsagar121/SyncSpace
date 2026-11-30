@@ -155,3 +155,32 @@ export async function resolveSong(rawUrl) {
   }
   return { track };
 }
+
+
+// ---- Trending songs for the Home page: YouTube's most popular music videos (about 1 quota unit) ----
+const trendingCache = new Map();
+const TRENDING_CACHE_MS = 30 * 60 * 1000;
+
+export async function trendingSongs(rawRegion = 'IN') {
+  const region = /^[A-Za-z]{2}$/.test(rawRegion) ? rawRegion.toUpperCase() : 'IN';
+  const cached = trendingCache.get(region);
+  if (cached && Date.now() - cached.at < TRENDING_CACHE_MS) return { tracks: cached.tracks };
+
+  const data = await callYouTube('videos', {
+    part: 'snippet,contentDetails,status',
+    chart: 'mostPopular',
+    videoCategoryId: 10,
+    regionCode: region,
+    maxResults: 20,
+  });
+
+  const tracks = (data.items || [])
+    .filter((item) => item.status?.embeddable !== false)
+    .filter((item) => !item.snippet?.liveBroadcastContent || item.snippet.liveBroadcastContent === 'none')
+    .map(toTrack)
+    .filter((t) => t.durationSec > 0)
+    .slice(0, 12);
+
+  trendingCache.set(region, { at: Date.now(), tracks });
+  return { tracks };
+}

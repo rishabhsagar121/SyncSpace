@@ -4,6 +4,7 @@ import Landing from '@/pages/Landing/Landing';
 import Login from '@/pages/Login/Login';
 import Register from '@/pages/Register/Register';
 import Dashboard from '@/pages/Dashboard/DashBoard';
+import Rooms from '@/pages/Rooms/Rooms';
 import Room from '@/pages/Room/Room';
 import Friends from '@/pages/Friends/Friends';
 import Calendar from '@/pages/Calendar/Calendar';
@@ -23,7 +24,7 @@ export const router = createBrowserRouter([
         element: <AppLayout />,
         children: [
           { index: true, element: <Dashboard /> },
-          { path: 'rooms', element: <Dashboard /> },
+          { path: 'rooms', element: <Rooms /> },
           { path: 'rooms/:roomId', element: <Room /> },
           { path: 'friends', element: <Friends /> },
           { path: 'calendar', element: <Calendar /> },

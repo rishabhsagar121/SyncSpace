@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Youtube, Music, MonitorPlay, FileVideo } from 'lucide-react';
 import clsx from 'clsx';
 import Modal from '@/components/ui/Modal';
@@ -19,12 +19,17 @@ const VISIBILITY = [
   { value: 'PASSWORD_PROTECTED', label: 'Password protected' },
 ];
 
-export default function CreateRoomModal({ open, onClose }) {
+// initialMode: which tile is selected when the popup opens (for example from the Home page cards)
+export default function CreateRoomModal({ open, onClose, initialMode = 'YOUTUBE' }) {
   const [name, setName] = useState('');
-  const [mode, setMode] = useState('YOUTUBE');
+  const [mode, setMode] = useState(initialMode);
   const [visibility, setVisibility] = useState('PRIVATE');
   const [password, setPassword] = useState('');
   const createRoom = useCreateRoom();
+
+  useEffect(() => {
+    if (open) setMode(initialMode);
+  }, [open, initialMode]);
 
   const onSubmit = (e) => {
     e.preventDefault();
