@@ -28,6 +28,13 @@ export function MusicProvider({ children }) {
   const versionRef = useRef(0);
   const roomIdRef = useRef(null);
   const rejoinRef = useRef(null);
+  const stateRef = useRef(EMPTY_STATE);
+  const connectedRef = useRef(false);
+  const pendingTrackRef = useRef(null); // a song to play as soon as the room is joined
+  const playTrackRef = useRef(null);
+
+  stateRef.current = state;
+  connectedRef.current = connected;
 
   useEffect(() => {
     roomIdRef.current = room?.id ?? null;
@@ -85,6 +92,13 @@ export function MusicProvider({ children }) {
         setConnected(true);
         setError(null);
         applyState(res.state, { force: true });
+
+        // a song was waiting for this room (for example from the Home page): play it now
+        const waiting = pendingTrackRef.current;
+        if (waiting) {
+          pendingTrackRef.current = null;
+          playTrackRef.current?.(waiting);
+        }
         return res;
       }
 
@@ -166,11 +180,48 @@ export function MusicProvider({ children }) {
     [send]
   );
 
+  // Add a song to the room we are listening in and make it play right now
+  const playTrack = useCallback(
+    async (track) => {
+      if (!roomIdRef.current) return { ok: false, message: 'Not listening in a room.' };
+
+      const added = await send('add', { track });
+      const snapshot = added?.ok ? added.state : stateRef.current;
+      const item = (snapshot?.queue || []).find((q) => q.videoId === track.videoId);
+
+      // a real error (a song that is already in the queue is fine: we just play it)
+      if (!added?.ok && !item) return added;
+      if (!item) return { ok: false, message: 'Could not find the song in the queue.' };
+
+      // it started by itself (empty queue) or is already playing
+      const current = snapshot.queue[snapshot.index];
+      if (current?.id === item.id && snapshot.playing) return { ok: true };
+
+      return send('play-item', { itemId: item.id });
+    },
+    [send]
+  );
+  playTrackRef.current = playTrack;
+
   const joinMusic = useCallback((id, name) => {
     setRoom((prev) => (prev?.id === id && prev.name === name ? prev : { id, name }));
   }, []);
 
+  // Start a song in a chosen room: joins that room first when needed
+  const playTrackInRoom = useCallback(
+    (id, name, track) => {
+      if (roomIdRef.current === id && connectedRef.current) {
+        playTrackRef.current?.(track);
+        return;
+      }
+      pendingTrackRef.current = track;
+      joinMusic(id, name);
+    },
+    [joinMusic]
+  );
+
   const leaveMusic = useCallback(() => {
+    pendingTrackRef.current = null;
     setRoom(null);
     setState(EMPTY_STATE);
     setConnected(false);
@@ -189,8 +240,21 @@ export function MusicProvider({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ room, state, connected, error, setError, volume, setVolume, actions, joinMusic, leaveMusic }),
-    [room, state, connected, error, volume, setVolume, actions, joinMusic, leaveMusic]
+    () => ({
+      room,
+      state,
+      connected,
+      error,
+      setError,
+      volume,
+      setVolume,
+      actions,
+      joinMusic,
+      leaveMusic,
+      playTrack,
+      playTrackInRoom,
+    }),
+    [room, state, connected, error, volume, setVolume, actions, joinMusic, leaveMusic, playTrack, playTrackInRoom]
   );
 
   return <MusicContext.Provider value={value}>{children}</MusicContext.Provider>;

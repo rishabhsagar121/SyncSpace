@@ -9,6 +9,7 @@ import {
   Headphones,
   KeyRound,
   MonitorPlay,
+  Pause,
   Play,
   Plus,
   Star,
@@ -17,11 +18,13 @@ import {
 } from 'lucide-react';
 import Avatar from '@/components/ui/Avatar';
 import Button from '@/components/ui/Button';
+import Modal from '@/components/ui/Modal';
 import CreateRoomModal from '@/features/rooms/components/CreateRoomModal';
 import JoinRoomModal from '@/features/rooms/components/JoinRoomModal';
 import { useMyRooms } from '@/features/rooms/hooks/useRooms';
 import { useFriendsList } from '@/features/friends/hooks/useFriends';
 import { useProfileCard } from '@/features/profile/ProfileCardProvider';
+import { useMusic } from '@/features/music/MusicProvider';
 import { selectCurrentUser } from '@/features/auth/authSlice';
 import { discoverApi } from '@/features/discover/api/discoverApi';
 
@@ -131,6 +134,7 @@ function Hero({ items, onCreate, onJoin }) {
 export default function Dashboard() {
   const navigate = useNavigate();
   const user = useSelector(selectCurrentUser);
+  const music = useMusic();
   const { openProfile } = useProfileCard();
   const { data: rooms, isLoading: roomsLoading } = useMyRooms();
   const { data: friends } = useFriendsList();
@@ -150,12 +154,57 @@ export default function Dashboard() {
 
   const [createMode, setCreateMode] = useState(null); // null = closed, otherwise the preselected mode
   const [joinOpen, setJoinOpen] = useState(false);
+  const [pickTrack, setPickTrack] = useState(null); // a song waiting for the person to choose a room
+  const [songNotice, setSongNotice] = useState('');
 
   const movies = moviesQ.data || [];
   const songs = songsQ.data || [];
   const myRooms = rooms || [];
+  const musicRooms = myRooms.filter((r) => r.mode === 'MUSIC');
   const onlineFriends = (friends || []).filter((f) => f.user?.presenceStatus === 'ONLINE');
   const name = user?.profile?.displayName || user?.username;
+
+  const moviesError = moviesQ.isError
+    ? moviesQ.error?.response?.data?.message ||
+      (moviesQ.error?.response ? 'Movie suggestions could not be loaded.' : 'The server could not be reached.')
+    : '';
+
+  const startIn = (room, track) => {
+    setPickTrack(null);
+    music.playTrackInRoom(room.id, room.name, track);
+    setSongNotice(`Playing in ${room.name}. Use the player at the bottom to control it.`);
+  };
+
+  const playSong = async (track) => {
+    if (music.room) {
+      // already listening in a room: the song plays there
+      const res = await music.playTrack(track);
+      setSongNotice(
+        res?.ok
+          ? `Playing in ${music.room.name}. Use the player at the bottom to control it.`
+          : res?.message || 'Could not play the song.'
+      );
+      return;
+    }
+    if (musicRooms.length === 1) {
+      startIn(musicRooms[0], track);
+      return;
+    }
+    setPickTrack(track); // none or several music rooms: ask
+  };
+
+  const onSongClick = (track, isCurrent, isPlaying) => {
+    setSongNotice('');
+    if (isPlaying) {
+      music.actions.pause();
+      return;
+    }
+    if (isCurrent) {
+      music.actions.play();
+      return;
+    }
+    playSong(track);
+  };
 
   return (
     <div className="h-full overflow-y-auto">
@@ -166,7 +215,12 @@ export default function Dashboard() {
             <p className="text-sm text-paper-muted">Ready to sync with your friends?</p>
           </div>
 
-          <Hero items={movies} onCreate={setCreateMode} onJoin={() => setJoinOpen(true)} />
+          <div>
+            <Hero items={movies} onCreate={setCreateMode} onJoin={() => setJoinOpen(true)} />
+            {moviesError && (
+              <p className="mt-2 text-xs text-paper-muted">Movie suggestions are not available: {moviesError}</p>
+            )}
+          </div>
 
           {/* Trending movies and shows (TMDB) */}
           {(moviesQ.isLoading || movies.length > 0) && (
@@ -198,34 +252,40 @@ export default function Dashboard() {
             </section>
           )}
 
-          {/* Trending songs (YouTube) */}
+          {/* Trending songs (YouTube): they play in the player at the bottom of the site */}
           {(songsQ.isLoading || songs.length > 0) && (
             <section>
               <SectionHeader title="Trending Songs" />
+              {songNotice && <p className="-mt-1 mb-3 text-xs text-paper-muted">{songNotice}</p>}
               <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
                 {songsQ.isLoading &&
                   Array.from({ length: 6 }, (_, i) => (
                     <div key={i} className="h-[68px] animate-pulse rounded-xl bg-stage-overlay" />
                   ))}
-                {songs.slice(0, 6).map((t) => (
-                  <a
-                    key={t.videoId}
-                    href={`https://www.youtube.com/watch?v=${t.videoId}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    title="Open on YouTube"
-                    className="group flex items-center gap-3 rounded-xl border border-border bg-stage-overlay p-2.5 transition-colors hover:border-border-strong"
-                  >
-                    <img src={t.thumbnail} alt="" loading="lazy" className="h-12 w-20 shrink-0 rounded object-cover" />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-paper">{t.title}</p>
-                      <p className="truncate text-xs text-paper-muted">{t.channel}</p>
-                    </div>
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ember text-white transition-colors group-hover:bg-ember-dim">
-                      <Play className="h-4 w-4 fill-current" />
-                    </span>
-                  </a>
-                ))}
+                {songs.slice(0, 6).map((t) => {
+                  const isCurrent = !!music.room && music.state.queue[music.state.index]?.videoId === t.videoId;
+                  const isPlaying = isCurrent && music.state.playing;
+                  return (
+                    <button
+                      key={t.videoId}
+                      type="button"
+                      onClick={() => onSongClick(t, isCurrent, isPlaying)}
+                      title={isPlaying ? 'Pause' : 'Play'}
+                      className={`group flex items-center gap-3 rounded-xl border bg-stage-overlay p-2.5 text-left transition-colors hover:border-border-strong ${
+                        isCurrent ? 'border-ember' : 'border-border'
+                      }`}
+                    >
+                      <img src={t.thumbnail} alt="" loading="lazy" className="h-12 w-20 shrink-0 rounded object-cover" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-paper">{t.title}</p>
+                        <p className="truncate text-xs text-paper-muted">{t.channel}</p>
+                      </div>
+                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ember text-white transition-colors group-hover:bg-ember-dim">
+                        {isPlaying ? <Pause className="h-4 w-4 fill-current" /> : <Play className="h-4 w-4 fill-current" />}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </section>
           )}
@@ -336,6 +396,46 @@ export default function Dashboard() {
           </section>
         </aside>
       </div>
+
+      {/* Which Music room should the song play in? */}
+      <Modal open={!!pickTrack} title="Play in which room?" onClose={() => setPickTrack(null)}>
+        <p className="mb-3 truncate text-sm text-paper-muted">{pickTrack?.title}</p>
+        {musicRooms.length === 0 ? (
+          <p className="mb-2 text-sm text-paper-muted">
+            You do not have a Music room yet. Create one and your friends can listen along with you.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {musicRooms.map((room) => (
+              <button
+                key={room.id}
+                type="button"
+                onClick={() => startIn(room, pickTrack)}
+                className="flex w-full items-center gap-3 rounded-lg border border-border bg-stage-overlay p-3 text-left transition-colors hover:border-border-strong"
+              >
+                <Headphones className="h-5 w-5 shrink-0 text-ember" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-paper">{room.name}</p>
+                  <p className="text-xs text-paper-muted">
+                    {room._count?.members ?? 0} member{room._count?.members === 1 ? '' : 's'}
+                  </p>
+                </div>
+                <Play className="h-4 w-4 shrink-0 fill-current text-ember" />
+              </button>
+            ))}
+          </div>
+        )}
+        <Button
+          className="mt-4 w-full"
+          variant="secondary"
+          onClick={() => {
+            setPickTrack(null);
+            setCreateMode('MUSIC');
+          }}
+        >
+          <Plus className="h-4 w-4" /> Create a new Music room
+        </Button>
+      </Modal>
 
       <CreateRoomModal open={!!createMode} initialMode={createMode || 'YOUTUBE'} onClose={() => setCreateMode(null)} />
       <JoinRoomModal open={joinOpen} onClose={() => setJoinOpen(false)} />
