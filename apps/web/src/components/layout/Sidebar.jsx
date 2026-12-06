@@ -2,17 +2,28 @@
 import { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { CalendarDays, DoorOpen, Home, LogOut, Plus, Settings, Users } from 'lucide-react';
+import {
+  CalendarDays,
+  DoorOpen,
+  Home,
+  LogOut,
+  MessageCircle,
+  Plus,
+  Settings,
+  Users,
+} from 'lucide-react';
 import SyncPulse from '@/components/brand/SyncPulse';
 import Avatar from '@/components/ui/Avatar';
 import CreateRoomModal from '@/features/rooms/components/CreateRoomModal';
 import { selectCurrentUser } from '@/features/auth/authSlice';
 import { useLogout } from '@/features/auth/hooks/useAuth';
+import { useConversations, useDmRealtime } from '@/features/dm/hooks/useDm';
 
 const NAV_ITEMS = [
   { to: '/app', label: 'Home', icon: Home, end: true },
   { to: '/app/rooms', label: 'Rooms', icon: DoorOpen },
   { to: '/app/friends', label: 'Friends', icon: Users },
+  { to: '/app/messages', label: 'Messages', icon: MessageCircle },
   { to: '/app/calendar', label: 'Calendar', icon: CalendarDays },
   { to: '/app/settings', label: 'Settings', icon: Settings },
 ];
@@ -22,6 +33,10 @@ export default function Sidebar() {
   const navigate = useNavigate();
   const logout = useLogout();
   const [createOpen, setCreateOpen] = useState(false);
+
+  useDmRealtime();
+  const { data: conversations = [] } = useConversations();
+  const unreadMessages = conversations.reduce((sum, c) => sum + (c.unreadCount || 0), 0);
 
   return (
     <>
@@ -51,6 +66,11 @@ export default function Sidebar() {
                   {isActive && <span className="absolute inset-y-2 left-0 w-1 rounded-r bg-ember" />}
                   <Icon className={`h-5 w-5 ${isActive ? 'text-ember' : 'text-paper'}`} />
                   {label}
+                  {to === '/app/messages' && unreadMessages > 0 && (
+                    <span className="ml-auto flex h-5 min-w-[20px] items-center justify-center rounded-full bg-ember px-1.5 text-[11px] font-bold text-white">
+                      {unreadMessages > 9 ? '9+' : unreadMessages}
+                    </span>
+                  )}
                 </>
               )}
             </NavLink>
@@ -105,13 +125,16 @@ export default function Sidebar() {
             end={end}
             aria-label={label}
             className={({ isActive }) =>
-              `flex flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
+              `relative flex flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
                 isActive ? 'text-ember' : 'text-paper-muted'
               }`
             }
           >
             <Icon className="h-5 w-5" />
             {label}
+            {to === '/app/messages' && unreadMessages > 0 && (
+              <span className="absolute right-3 top-1.5 h-2 w-2 rounded-full bg-ember" />
+            )}
           </NavLink>
         ))}
         <button

@@ -15,6 +15,8 @@ import messageRoutes from './modules/messages/message.routes.js';
 import notificationRoutes from './modules/notifications/notification.routes.js';
 import musicRoutes from './modules/music/music.routes.js';
 import discoverRoutes from './modules/discover/discover.routes.js';
+import calendarRoutes from './modules/calendar/calendar.routes.js';
+import dmRoutes from './modules/dm/dm.routes.js';
 
 export const app = express();
 // app.set('trust proxy', 1);
@@ -34,6 +36,8 @@ app.use('/api/v1/messages', messageRoutes);
 app.use('/api/v1/notifications', notificationRoutes);
 app.use('/api/v1/music', musicRoutes);
 app.use('/api/v1/discover', discoverRoutes);
+app.use('/api/v1/calendar', calendarRoutes);
+app.use('/api/v1/dm', dmRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ success: false, message: 'Route not found' });

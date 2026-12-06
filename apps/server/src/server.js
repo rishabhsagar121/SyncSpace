@@ -5,6 +5,7 @@ import { logger } from './config/logger.js';
 import { connectPrisma, disconnectPrisma } from './config/prisma.js';
 import { connectRedis, disconnectRedis } from './config/redis.js';
 import { initSockets } from './sockets/index.js';
+import { startReminderJob, stopReminderJob } from './modules/calendar/calendar.reminders.js';
 
 const server = http.createServer(app);
 
@@ -28,11 +29,13 @@ async function start() {
 
   server.listen(env.PORT, () => {
     logger.info(`SyncSpace server listening on port ${env.PORT}`);
+    startReminderJob();
   });
 }
 
 async function shutdown(signal) {
   logger.info(`${signal} received, shutting down gracefully`);
+  stopReminderJob();
   server.close(async () => {
     await disconnectPrisma();
     await disconnectRedis();

@@ -58,5 +58,12 @@ export function initSockets(httpServer) {
     io.to(roomChannel(roomId)).emit(SOCKET_EVENTS.CHAT_MESSAGE_NEW, message);
   });
 
+  // NEW: private (friend to friend) messages are delivered live to both people
+  domainEvents.on('dm:message', ({ userIds, message }) => {
+    userIds.forEach((id) => {
+      io.to(userChannel(id)).emit('dm:message', message);
+    });
+  });
+
   return io;
 }
