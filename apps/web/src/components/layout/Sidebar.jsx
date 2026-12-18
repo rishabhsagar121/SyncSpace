@@ -5,6 +5,7 @@ import { useSelector } from 'react-redux';
 import {
   CalendarDays,
   DoorOpen,
+  Film,
   Home,
   LogOut,
   MessageCircle,
@@ -21,6 +22,7 @@ import { useConversations, useDmRealtime } from '@/features/dm/hooks/useDm';
 
 const NAV_ITEMS = [
   { to: '/app', label: 'Home', icon: Home, end: true },
+  { to: '/app/movies', label: 'Movies', icon: Film },
   { to: '/app/rooms', label: 'Rooms', icon: DoorOpen },
   { to: '/app/friends', label: 'Friends', icon: Users },
   { to: '/app/messages', label: 'Messages', icon: MessageCircle },

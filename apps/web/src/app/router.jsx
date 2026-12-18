@@ -8,6 +8,8 @@ import Rooms from '@/pages/Rooms/Rooms';
 import Room from '@/pages/Room/Room';
 import Friends from '@/pages/Friends/Friends';
 import Messages from '@/pages/Messages/Messages';
+import Movies from '@/pages/Movies/Movies';
+import MovieDetails from '@/pages/MovieDetails/MovieDetails';
 import Calendar from '@/pages/Calendar/Calendar';
 import Settings from '@/pages/Settings/Settings';
 import AppLayout from '@/layouts/AppLayout';
@@ -25,6 +27,8 @@ export const router = createBrowserRouter([
         element: <AppLayout />,
         children: [
           { index: true, element: <Dashboard /> },
+          { path: 'movies', element: <Movies /> },
+          { path: 'movies/:type/:id', element: <MovieDetails /> },
           { path: 'rooms', element: <Rooms /> },
           { path: 'rooms/:roomId', element: <Room /> },
           { path: 'friends', element: <Friends /> },

@@ -1,5 +1,5 @@
 // apps/web/src/pages/Dashboard/DashBoard.jsx
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { useQuery } from '@tanstack/react-query';
@@ -27,6 +27,7 @@ import { useProfileCard } from '@/features/profile/ProfileCardProvider';
 import { useMusic } from '@/features/music/MusicProvider';
 import { selectCurrentUser } from '@/features/auth/authSlice';
 import { discoverApi } from '@/features/discover/api/discoverApi';
+import { useCatalogHome } from '@/features/catalog/hooks/useCatalog';
 
 const MODE_META = {
   YOUTUBE: { label: 'YouTube', icon: Youtube },
@@ -46,6 +47,17 @@ function SectionHeader({ title, to, label = 'View All' }) {
       )}
     </div>
   );
+}
+
+// Mixes two lists one by one: movie, show, movie, show...
+function interleave(a, b) {
+  const out = [];
+  const longest = Math.max(a.length, b.length);
+  for (let i = 0; i < longest; i += 1) {
+    if (a[i]) out.push(a[i]);
+    if (b[i]) out.push(b[i]);
+  }
+  return out;
 }
 
 function Hero({ items, onCreate, onJoin }) {
@@ -117,7 +129,7 @@ function Hero({ items, onCreate, onJoin }) {
           <div className="absolute bottom-4 left-6 flex gap-1.5 sm:left-10">
             {featured.map((f, i) => (
               <button
-                key={f.id}
+                key={`${f.type}-${f.id}`}
                 type="button"
                 aria-label={`Show ${f.title}`}
                 onClick={() => setIndex(i)}
@@ -139,11 +151,14 @@ export default function Dashboard() {
   const { data: rooms, isLoading: roomsLoading } = useMyRooms();
   const { data: friends } = useFriendsList();
 
+  // Movies: the new catalog server first; the old movie route only runs if the new one fails.
+  const homeQ = useCatalogHome();
   const moviesQ = useQuery({
     queryKey: ['discover', 'movies'],
     queryFn: discoverApi.movies,
     staleTime: 30 * 60 * 1000,
     retry: false,
+    enabled: homeQ.isError,
   });
   const songsQ = useQuery({
     queryKey: ['discover', 'songs'],
@@ -157,17 +172,41 @@ export default function Dashboard() {
   const [pickTrack, setPickTrack] = useState(null); // a song waiting for the person to choose a room
   const [songNotice, setSongNotice] = useState('');
 
-  const movies = moviesQ.data || [];
+  const catalog = homeQ.data;
+  const fallbackMovies = moviesQ.data || [];
+
+  // The row of posters: movies and shows mixed. Titles without a poster are skipped.
+  const movies = useMemo(() => {
+    const list = catalog ? interleave(catalog.trendingMovies, catalog.trendingTv) : fallbackMovies;
+    return list.filter((m) => m.posterUrl);
+  }, [catalog, fallbackMovies]);
+
+  // The big banner: today's featured title first, then this week's trending ones.
+  const heroItems = useMemo(() => {
+    if (!catalog) return fallbackMovies;
+    const seen = new Set();
+    return [catalog.featured, ...catalog.trendingMovies, ...catalog.trendingTv]
+      .filter(Boolean)
+      .filter((m) => {
+        const key = `${m.type}-${m.id}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+  }, [catalog, fallbackMovies]);
+
+  const moviesLoading = homeQ.isLoading || (homeQ.isError && moviesQ.isLoading);
   const songs = songsQ.data || [];
   const myRooms = rooms || [];
   const musicRooms = myRooms.filter((r) => r.mode === 'MUSIC');
   const onlineFriends = (friends || []).filter((f) => f.user?.presenceStatus === 'ONLINE');
   const name = user?.profile?.displayName || user?.username;
 
-  const moviesError = moviesQ.isError
-    ? moviesQ.error?.response?.data?.message ||
-      (moviesQ.error?.response ? 'Movie suggestions could not be loaded.' : 'The server could not be reached.')
-    : '';
+  const moviesError =
+    homeQ.isError && moviesQ.isError
+      ? moviesQ.error?.response?.data?.message ||
+        (moviesQ.error?.response ? 'Movie suggestions could not be loaded.' : 'The server could not be reached.')
+      : '';
 
   const startIn = (room, track) => {
     setPickTrack(null);
@@ -216,18 +255,18 @@ export default function Dashboard() {
           </div>
 
           <div>
-            <Hero items={movies} onCreate={setCreateMode} onJoin={() => setJoinOpen(true)} />
+            <Hero items={heroItems} onCreate={setCreateMode} onJoin={() => setJoinOpen(true)} />
             {moviesError && (
               <p className="mt-2 text-xs text-paper-muted">Movie suggestions are not available: {moviesError}</p>
             )}
           </div>
 
           {/* Trending movies and shows (TMDB) */}
-          {(moviesQ.isLoading || movies.length > 0) && (
+          {(moviesLoading || movies.length > 0) && (
             <section>
               <SectionHeader title="Trending Movies & Shows" />
               <div className="flex gap-3 overflow-x-auto pb-2">
-                {moviesQ.isLoading &&
+                {moviesLoading &&
                   Array.from({ length: 7 }, (_, i) => (
                     <div key={i} className="aspect-[2/3] w-[140px] shrink-0 animate-pulse rounded-lg bg-stage-overlay sm:w-[160px]" />
                   ))}
@@ -243,6 +282,7 @@ export default function Dashboard() {
                       {m.rating && (
                         <p className="flex items-center gap-1 text-[11px] text-paper-muted">
                           <Star className="h-3 w-3 fill-ember text-ember" /> {m.rating}
+                          {m.year ? ` · ${m.year}` : ''}
                         </p>
                       )}
                     </div>
